@@ -33,6 +33,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="src\AssemblyInfo.cs" />
     <Compile Include="src\Program.cs" />
     <Compile Include="src\Engine.cs" />
     <Compile Include="src\Gfx.cs" />
