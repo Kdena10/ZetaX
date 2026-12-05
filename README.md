@@ -12,13 +12,17 @@ No install needed: download it and double-click. Works on Windows 10/11.
 2. Click the mouse wheel (Mouse 3) to turn it on.
 3. Hold left click in your game and it clicks for you. Normal clicks stay normal.
 
+Want it to click by itself without holding anything? Switch **Mode** to **Standard**: it left-clicks nonstop from the moment you turn it on until you press the toggle again.
+
 > If Windows shows "Windows protected your PC", click **More info → Run anyway**. It shows up because the exe isn't signed.
 
 ## How it works
 
 - **Toggle** with a global keyboard hotkey (Ctrl/Alt/Shift + key), a **side button / mouse wheel click**, or the **power button**. The default is Mouse 3 (wheel click).
-- While it's on, **hold left click** and it clicks for you. Let go and it stops instantly.
-- **Hold delay** (0–1000 ms): quick clicks shorter than the delay stay normal.
+- **Two modes**:
+  - **Hold** (default): while it's on, **hold left click** and it clicks for you. Let go and it stops instantly.
+  - **Standard**: it **left-clicks on its own** as soon as it's on, until you press the toggle again. Nothing to hold.
+- **Hold delay** (0–1000 ms, Hold mode only): quick clicks shorter than the delay stay normal.
 - **CPS range from 1 to 100**: every click picks a random CPS inside the range and a random press time (40–60% of the cycle).
 - **Right click**: optional, same behavior when holding right click.
 - **Block-hit**: with the option on, holding **left + right** alternates block (right) and hit (left) on every click. If you release only left while still holding right, the block stays held.
@@ -67,6 +71,7 @@ hotkeymodifiers=6 # bits: Ctrl=2, Alt=1, Shift=4
 hotkeykey=117     # virtual key code; 0 disables the keyboard hotkey
 right=0
 blockhit=0
+mode=0            # 0 = Hold, 1 = Standard (clicks on its own until toggled off)
 overlay=1
 collapsed=0       # collapsed panel
 sound=1           # 0 turns off the UI sounds

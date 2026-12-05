@@ -20,7 +20,7 @@ class SystemWindow : Form
     struct NativeMsg { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
     const uint QS_ALLINPUT = 0x04FF;
 
-    public const int W = 300, H = 358, HC = 132;   // width / expanded height / collapsed height
+    public const int W = 300, H = 400, HC = 132;   // width / expanded height / collapsed height
     const int SMIN = 1, SMAX = 100;
     const int DMIN = 0, DMAX = 1000;
     public static int LiveCps;
@@ -41,7 +41,7 @@ class SystemWindow : Form
     double lastT, lastHoverSound, lastDetent;
     bool needFrame = true, overlayDirty = true;
     int lastSig;
-    static readonly string[] Ids = { "close", "min", "power", "overlay", "right", "block", "bind", "fold", "h1", "h2", "delay" };
+    static readonly string[] Ids = { "close", "min", "power", "overlay", "right", "block", "bind", "fold", "h1", "h2", "delay", "mode" };
     readonly Dictionary<string, float> hov = new Dictionary<string, float>();   // 0..1 smooth hover
     readonly Dictionary<string, float> prs = new Dictionary<string, float>();   // 1 -> 0 after a click
     readonly Dictionary<string, float> chk = new Dictionary<string, float>();   // 0..1 checked boxes
@@ -53,11 +53,12 @@ class SystemWindow : Form
     static readonly RectangleF RMin = new RectangleF(RClose.X - 24, 14, 20, 20);
     static readonly RectangleF RFold = new RectangleF(RMin.X - 24, 14, 20, 20);   // collapse / expand
     static readonly RectangleF RPower = new RectangleF(PAD, 56, 54, 54);
-    static readonly RectangleF RSlider = new RectangleF(PAD, 160, W - PAD * 2, 16);
-    static readonly RectangleF RDelay = new RectangleF(PAD, 216, W - PAD * 2, 16);
-    static readonly RectangleF ROverlay = new RectangleF(PAD, 250, COL2 - PAD - 8, 24), RRight = new RectangleF(COL2, 250, W - PAD - COL2, 24);
-    static readonly RectangleF RBlock = new RectangleF(PAD, 278, COL2 - PAD - 8, 24);
-    static readonly RectangleF RBind = new RectangleF(W - PAD - 104, 312, 104, 26);
+    static readonly RectangleF RMode = new RectangleF(W - PAD - 150, 132, 150, 26);   // Hold | Standard
+    static readonly RectangleF RSlider = new RectangleF(PAD, 202, W - PAD * 2, 16);
+    static readonly RectangleF RDelay = new RectangleF(PAD, 258, W - PAD * 2, 16);
+    static readonly RectangleF ROverlay = new RectangleF(PAD, 292, COL2 - PAD - 8, 24), RRight = new RectangleF(COL2, 292, W - PAD - COL2, 24);
+    static readonly RectangleF RBlock = new RectangleF(PAD, 320, COL2 - PAD - 8, 24);
+    static readonly RectangleF RBind = new RectangleF(W - PAD - 104, 354, 104, 26);
 
     public SystemWindow()
     {
@@ -78,6 +79,7 @@ class SystemWindow : Form
         chk["overlay"] = ShowOverlay ? 1 : 0;
         chk["right"] = Engine.RightEnabled ? 1 : 0;
         chk["block"] = Engine.BlockHit ? 1 : 0;
+        chk["mode"] = Engine.Standard ? 1 : 0;
         Application.Idle += OnIdle;
     }
 
@@ -141,6 +143,7 @@ class SystemWindow : Form
                     case "hotkeykey": Engine.HotkeyKey = Clamp(v, 0, 255); break;
                     case "right": Engine.RightEnabled = v != 0; break;
                     case "blockhit": Engine.BlockHit = v != 0; break;
+                    case "mode": Engine.Standard = v != 0; break;
                     case "collapsed": Collapsed = v != 0; break;
                     case "overlay": ShowOverlay = v != 0; break;
                     case "sound": Sfx.Enabled = v != 0; break;
@@ -167,7 +170,7 @@ class SystemWindow : Form
             File.WriteAllLines(cfgPath, new[] {
                 "cpsmin=" + Engine.CpsMin, "cpsmax=" + Engine.CpsMax, "delay=" + Engine.HoldDelay,
                 "toggle=" + Engine.ToggleBtn, "hotkeymodifiers=" + Engine.HotkeyModifiers, "hotkeykey=" + Engine.HotkeyKey,
-                "right=" + (Engine.RightEnabled ? 1 : 0), "blockhit=" + (Engine.BlockHit ? 1 : 0),
+                "right=" + (Engine.RightEnabled ? 1 : 0), "blockhit=" + (Engine.BlockHit ? 1 : 0), "mode=" + (Engine.Standard ? 1 : 0),
                 "overlay=" + (ShowOverlay ? 1 : 0), "collapsed=" + (Collapsed ? 1 : 0), "sound=" + (Sfx.Enabled ? 1 : 0),
                 "scale=" + (int)Math.Round(S * 100),
                 "x=" + Location.X, "y=" + Location.Y });
@@ -263,11 +266,12 @@ class SystemWindow : Form
         anim |= Approach(chk, "overlay", ShowOverlay ? 1 : 0, kh);
         anim |= Approach(chk, "right", Engine.RightEnabled ? 1 : 0, kh);
         anim |= Approach(chk, "block", Engine.BlockHit ? 1 : 0, kh);
+        anim |= Approach(chk, "mode", Engine.Standard ? 1 : 0, kh);
         if (Engine.Binding) anim = true;   // pulsing border
 
         // did any state change? redraw one frame (and the overlay)
         int sig = (Engine.Armed ? 1 : 0) | (Engine.ClickingL ? 2 : 0) | (Engine.ClickingR ? 4 : 0) | (Engine.HeldR ? 8 : 0)
-            | (Engine.RightEnabled ? 16 : 0) | (Engine.BlockHit ? 32 : 0);
+            | (Engine.RightEnabled ? 16 : 0) | (Engine.BlockHit ? 32 : 0) | (Engine.Standard ? 64 : 0);
         sig = sig * 397 ^ LiveCps;
         sig = sig * 397 ^ Engine.CpsMin;
         sig = sig * 397 ^ Engine.CpsMax;
@@ -285,6 +289,7 @@ class SystemWindow : Form
         chk["overlay"] = ShowOverlay ? 1 : 0;
         chk["right"] = Engine.RightEnabled ? 1 : 0;
         chk["block"] = Engine.BlockHit ? 1 : 0;
+        chk["mode"] = Engine.Standard ? 1 : 0;
         shown = LiveCps;
     }
 
@@ -345,6 +350,18 @@ class SystemWindow : Form
         using (var b = new SolidBrush(hot ? Gfx.Hot : on ? Gfx.Accent : Gfx.Faint)) g.FillEllipse(b, nx + 1, stY - 3, 6, 6);
         Gfx.Text(g, st, 10.5f, on ? Gfx.Bright : Gfx.Dim, new RectangleF(nx + 13, stY - 10, 160, 20), StringAlignment.Near);
 
+        // mode: Hold (clicks while you hold left) | Standard (clicks on its own until you toggle again)
+        float hm = Hv("mode"), mt = chk["mode"];
+        Gfx.Text(g, "Mode", 11.5f, Gfx.Mix(Gfx.Dim, Gfx.Bright, hm * 0.6f), new RectangleF(PAD, RMode.Y, 110, RMode.Height), StringAlignment.Near);
+        using (var path = Gfx.Round(RMode, 6))
+        using (var p = new Pen(Gfx.Mix(Gfx.Rule, Gfx.Faint, hm), 1f)) g.DrawPath(p, path);
+        float half = RMode.Width / 2;
+        var sel = new RectangleF(RMode.X + 3 + mt * half, RMode.Y + 3, half - 6, RMode.Height - 6);   // slides between the two halves
+        using (var path = Gfx.Round(sel, 4))
+        using (var b = new SolidBrush(Color.FromArgb(28, 255, 255, 255))) g.FillPath(b, path);
+        Gfx.Text(g, "Hold", 11f, Gfx.Mix(Gfx.Bright, Gfx.Dim, mt), new RectangleF(RMode.X, RMode.Y, half, RMode.Height), StringAlignment.Center);
+        Gfx.Text(g, "Standard", 11f, Gfx.Mix(Gfx.Dim, Gfx.Bright, mt), new RectangleF(RMode.X + half, RMode.Y, half, RMode.Height), StringAlignment.Center);
+
         // cps range
         Row(g, "CPS range", Engine.CpsMin + " – " + Engine.CpsMax, RSlider.Y - 24, Math.Max(Hv("h1"), Hv("h2")));
         float sy = RSlider.Y + RSlider.Height / 2, x1 = XOf(Engine.CpsMin), x2 = XOf(Engine.CpsMax);
@@ -357,6 +374,9 @@ class SystemWindow : Form
         float dy = RDelay.Y + RDelay.Height / 2, dx = DelayXOf(Engine.HoldDelay);
         Track(g, RDelay, RDelay.X, dx);
         Knob(g, dx, dy, Hv("delay"), Pr("delay"));
+        if (mt > 0)   // Standard mode doesn't use the hold delay: fade it out
+            using (var b = new SolidBrush(Color.FromArgb((int)(175 * mt), Gfx.Bg)))
+                g.FillRectangle(b, PAD - 8, RDelay.Y - 26, W - PAD * 2 + 16, RDelay.Height + 30);
 
         // options
         DrawCheck(g, ROverlay, "Overlay", "overlay");
@@ -520,9 +540,10 @@ class SystemWindow : Form
         if (RRight.Contains(p)) return "right";
         if (RBlock.Contains(p)) return "block";
         if (RBind.Contains(p)) return "bind";
+        if (RMode.Contains(p)) return "mode";
         if (RectangleF.Inflate(RSlider, 8, 5).Contains(p))
             return Math.Abs(p.X - XOf(Engine.CpsMin)) <= Math.Abs(p.X - XOf(Engine.CpsMax)) && p.X <= XOf(Engine.CpsMax) ? "h1" : "h2";
-        if (RectangleF.Inflate(RDelay, 8, 5).Contains(p)) return "delay";
+        if (!Engine.Standard && RectangleF.Inflate(RDelay, 8, 5).Contains(p)) return "delay";
         return "";
     }
 
@@ -567,6 +588,10 @@ class SystemWindow : Form
             case "block": Engine.BlockHit = !Engine.BlockHit; Sfx.Play(Sfx.Click); SaveCfg(); return;
             case "fold": Collapsed = !Collapsed; Engine.Binding = false; Sfx.Play(Sfx.Click); SaveCfg(); return;
             case "bind": Engine.Binding = !Engine.Binding; if (Engine.Binding) Focus(); Sfx.Play(Sfx.Click); return;
+            case "mode":
+                bool std = dp.X >= RMode.X + RMode.Width / 2;
+                if (std != Engine.Standard) { Engine.SetStandard(std); Sfx.Play(Sfx.Click); SaveCfg(); }
+                return;
             case "h1": dragHandle = 1; Sfx.Play(Sfx.Click); SetHandle(1, dp.X); Capture = true; return;
             case "h2": dragHandle = 2; Sfx.Play(Sfx.Click); SetHandle(2, dp.X); Capture = true; return;
             case "delay": dragHandle = 3; Sfx.Play(Sfx.Click); SetDelay(dp.X); Capture = true; return;

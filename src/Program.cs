@@ -19,7 +19,7 @@ static class Program
         // preview mode: ZetaX.exe --snapshot file.png  (renders an image, no hook)
         if (args.Length == 2 && args[0] == "--snapshot")
         {
-            // three panels: off, on with block-hit, collapsed
+            // three panels: off (Hold), on in Standard with block-hit, collapsed
             var w = new SystemWindow();   // loads the config (including the scale)
             int pw = (int)Math.Round(SystemWindow.W * SystemWindow.S);
             int ph = (int)Math.Round(SystemWindow.H * SystemWindow.S);
@@ -28,10 +28,10 @@ static class Program
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.FromArgb(40, 44, 52));
-                w.Collapsed = false; Engine.Armed = false; Engine.BlockHit = false;
+                w.Collapsed = false; Engine.Armed = false; Engine.BlockHit = false; Engine.Standard = false;
                 w.SnapAnimations(); w.PaintAll(g, pw, ph);
                 g.TranslateTransform(pw + 20, 0);
-                Engine.Armed = true; Engine.BlockHit = true;
+                Engine.Armed = true; Engine.BlockHit = true; Engine.Standard = true;
                 w.SnapAnimations(); w.PaintAll(g, pw, ph);
                 g.TranslateTransform(pw + 20, 0);
                 w.Collapsed = true;

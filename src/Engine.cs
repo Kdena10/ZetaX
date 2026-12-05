@@ -41,6 +41,9 @@ static class Engine
     struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public POINT pt; }
 
     public static volatile bool Armed, HeldL, HeldR, ClickingL, ClickingR, ToggledFlag, Binding, RightEnabled, BlockHit, Stopping;
+    // Standard mode: left click fires on its own from the moment it's turned on until the toggle is pressed again.
+    // Hold mode (default): it only clicks while you hold left click.
+    public static volatile bool Standard;
     public static volatile int CpsMin = 14, CpsMax = 18, HoldDelay = 100, ToggleBtn = 3;
     public static volatile int HotkeyModifiers, HotkeyKey;
     public static volatile int PendingBind;   // mouse button picked in the hook; the window applies it
@@ -61,7 +64,15 @@ static class Engine
     {
         Armed = !Armed;
         ToggledFlag = true;
+        if (Armed && Standard) pressL.Set();   // start right away, no need to hold anything
         Sfx.PlayLater(Armed ? Sfx.On : Sfx.Off);
+    }
+
+    public static void SetStandard(bool on)
+    {
+        Standard = on;
+        ToggledFlag = true;
+        if (on && Armed) pressL.Set();
     }
 
     public static bool Start()
@@ -198,18 +209,28 @@ static class Engine
         var ev = right ? pressR : pressL;
         uint dn = right ? RIGHTDOWN : LEFTDOWN, up = right ? RIGHTUP : LEFTUP;
         var rnd = new Random(Guid.NewGuid().GetHashCode());
-        Func<bool> held = right ? (Func<bool>)(() => HeldR) : () => HeldL;
+        // physical: the real button is down. wanted: it should be clicking (held, or left in Standard mode).
+        Func<bool> physical = right ? (Func<bool>)(() => HeldR) : () => HeldL;
+        Func<bool> standard = () => !right && Standard;
+        Func<bool> held = () => physical() || standard();
         // Right click doesn't auto-click on its own while block-hit is using it together with left.
+        // Nothing ever clicks while the ZetaX window itself is focused.
         Func<bool> allowed = () => Armed && (!right || (RightEnabled && !(BlockHit && HeldL))) && GetForegroundWindow() != OwnHandle;
 
         while (!Stopping)
         {
-            if (!ev.WaitOne(100) || Stopping) continue;
-            if (!allowed()) continue;
+            // In Standard mode, poll so it starts as soon as you switch from ZetaX to the game.
+            bool woke = ev.WaitOne(standard() && Armed ? 30 : 100);
+            if (Stopping) continue;
+            if (!woke && !(standard() && Armed)) continue;
+            if (!allowed() || !held()) continue;
 
-            double start = Ms();
-            while (!Stopping && held() && allowed() && Ms() - start < HoldDelay) Thread.Sleep(1);
-            if (Stopping || !allowed() || !held()) continue;
+            if (!standard())
+            {
+                double start = Ms();
+                while (!Stopping && held() && allowed() && Ms() - start < HoldDelay) Thread.Sleep(1);
+                if (Stopping || !allowed() || !held()) continue;
+            }
 
             if (right) ClickingR = true; else ClickingL = true;
             bool down = false, rDown = false, rTouched = false;
@@ -249,12 +270,12 @@ static class Engine
             }
             finally
             {
-                if (!Stopping && held())
+                if (!Stopping && physical())
                 {
                     // Stopped (turned off / focus) with the finger still on the button: restore the "pressed" state.
                     if (!down) mouse_event(dn, 0, 0, 0, UIntPtr.Zero);
                     // If it was released right at that moment, make sure it doesn't get stuck.
-                    if (!held()) mouse_event(up, 0, 0, 0, UIntPtr.Zero);
+                    if (!physical()) mouse_event(up, 0, 0, 0, UIntPtr.Zero);
                 }
                 else if (down) mouse_event(up, 0, 0, 0, UIntPtr.Zero);
 
